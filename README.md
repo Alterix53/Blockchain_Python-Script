@@ -13,13 +13,13 @@ Code/
 ├── wallet_utils.py       # (TV 1) Lưu/tải ví JSON an toàn (wallets/), đổi đơn vị sat/BTC, kiểm tra địa chỉ Testnet
 ├── tx_helpers.py         # (TV 1) Hàm nền dùng chung: create_txin, create_txout, tính phí & tiền thối (change)
 ├── task1_p2pkh.py        # (TV 2) Tạo ví P2PKH, ký SIGHASH_ALL và chi tiêu UTXO P2PKH
-├── task2_multisig.py     # (TV 3) Tạo ví Multisig 2-of-2 (P2SH), ký 2 khóa + OP_0 và chi tiêu UTXO
+├── task2_multisig.py     # (TV 3 & TV 4) Tạo ví Multisig 2-of-2 (P2SH), ký 2 khóa + OP_0 và chi tiêu UTXO
 ├── main.py               # (TV 1) CLI thống nhất (subcommands + menu tương tác)
 ├── tests/
 │   ├── test_core_api.py  # (TV 1) Unit tests cho Core, Helpers, API Client và CLI
-│   └── test_scripts.py   # (TV 4) Offline VerifyScript tests (case hợp lệ và case lỗi)
+│   └── test_scripts.py   # (TV 5) Offline VerifyScript tests (case hợp lệ và case lỗi)
 ├── docs/
-│   └── member1_notes.md  # (TV 1) Ghi chú thiết kế, khó khăn & bài học cho TV 5 tổng hợp vào Report.pdf
+│   └── member1_notes.md  # (TV 1) Ghi chú báo cáo phần Core Architecture & Testnet API (không chèn code)
 ├── requirements.txt
 ├── pytest.ini
 ├── .env.example
@@ -68,7 +68,7 @@ cp .env.example .env
 | `python main.py broadcast <raw_tx_hex>` | ✅ Sẵn sàng | Phát sóng (broadcast) chuỗi giao dịch đã ký lên mạng Testnet |
 | `python main.py wallets` | ✅ Sẵn sàng | Liệt kê các tệp ví JSON đã lưu trong `wallets/` |
 | `python main.py task1 generate / spend` | ⏳ Chờ TV 2 | Tạo ví P2PKH và chi tiêu UTXO P2PKH |
-| `python main.py task2 generate / spend` | ⏳ Chờ TV 3 | Tạo ví Multisig 2-of-2 P2SH và chi tiêu UTXO Multisig |
+| `python main.py task2 generate / spend` | ⏳ Chờ TV 3 & 4 | Tạo ví Multisig 2-of-2 P2SH và chi tiêu UTXO Multisig |
 
 ### Ví dụ câu lệnh chi tiết
 
@@ -127,7 +127,7 @@ python main.py task1 spend --wallet task1_p2pkh --txid <txid> --vout 0 --utxo-va
 python main.py task1 spend --private-key <wif_key> --txid <txid> --vout 0 --utxo-value 10000 --to <dest_addr> --amount 8000 --fee 500 --change-address <change_addr>
 ```
 
-#### 3.5. Lệnh Task 2 — 2-of-2 Multisig P2SH *(chạy sau khi TV 3 hoàn thành `task2_multisig.py`)*
+#### 3.5. Lệnh Task 2 — 2-of-2 Multisig P2SH *(chạy sau khi TV 3 & TV 4 hoàn thành `task2_multisig.py`)*
 ```powershell
 # Tạo ví Multisig 2-of-2 P2SH mới và lưu vào wallets/task2_multisig.json
 python main.py task2 generate --name task2_multisig
@@ -152,18 +152,23 @@ pytest -v
 
 # Chạy riêng từng nhóm test
 pytest tests/test_core_api.py -v    # Tests tầng Core, Helpers, API Client & CLI (TV 1)
-pytest tests/test_scripts.py -v     # Tests VerifyScript offline cho P2PKH & Multisig (TV 4)
+pytest tests/test_scripts.py -v     # Tests VerifyScript offline cho P2PKH & Multisig (TV 5)
 ```
 
 ---
 
-## 5. Hợp đồng giao diện (Interface Contract) cho các thành viên
+## 5. Phân công & Hợp đồng giao diện (Interface Contract)
 
-### Quy ước nhánh Git
-- `main`: nhánh ổn định đã qua kiểm thử.
-- TV 2: tạo nhánh `feat/task1-p2pkh`, chỉ sửa `task1_p2pkh.py`.
-- TV 3: tạo nhánh `feat/task2-multisig`, chỉ sửa `task2_multisig.py`.
-- TV 4: tạo nhánh `feat/script-tests`, chỉ sửa `tests/test_scripts.py`.
+### Phân công công việc & viết báo cáo (`Report.pdf`)
+> **Quy tắc chung:** Mỗi thành viên **tự viết phần báo cáo cho nội dung mình thực hiện** (mô tả thiết kế, luồng hoạt động, khó khăn gặp phải, bài học rút ra; **không chèn mã nguồn** vào `Report.pdf` theo quy định Lab 2).
+
+| Thành viên | Nhánh Git | Phạm vi Code phụ trách | Phần Báo cáo tự viết |
+| :--- | :--- | :--- | :--- |
+| **TV 1** | `main` | Core (`config.py`, `testnet_api.py`, `wallet_utils.py`, `tx_helpers.py`, `main.py`, `tests/test_core_api.py`) | Kiến trúc hệ thống, Testnet API, bảo mật ví & CLI (`docs/member1_notes.md`) |
+| **TV 2** | `feat/task1-p2pkh` | `task1_p2pkh.py` (Task 1 — P2PKH) | Nguyên lý & quy trình tạo ví, ký `SIGHASH_ALL` và chi tiêu P2PKH |
+| **TV 3 & TV 4** | `feat/task2-multisig` | `task2_multisig.py` (Task 2 — 2-of-2 Multisig P2SH) | Nguyên lý P2SH 2-of-2 Multisig, `redeemScript`, xử lý `OP_0` cho `OP_CHECKMULTISIG` và phần việc mỗi người đảm nhận |
+| **TV 5** | `feat/script-tests` | `tests/test_scripts.py` (6 kịch bản `VerifyScript` offline) | Kiểm thử `VerifyScript`, đánh giá kịch bản đúng/lỗi, tổng hợp & rà soát `Report.pdf` |
+
 - **Tuyệt đối không commit** thư mục `wallets/` hoặc file `.env` (đã được chặn trong `.gitignore`).
 
 ### Hàm dùng chung từ Thành viên 1
@@ -174,9 +179,9 @@ pytest tests/test_scripts.py -v     # Tests VerifyScript offline cho P2PKH & Mul
 | `tx_helpers.py` | `create_txout(amount_sats, destination_address)` | Tạo `CMutableTxOut` kèm kiểm tra địa chỉ Testnet |
 | `tx_helpers.py` | `calculate_fee(...)`, `build_outputs_with_change(...)` | Tính phí giao dịch và tự động thêm output tiền thối vượt ngưỡng dust (`546 sats`) |
 | `wallet_utils.py` | `save_wallet_data(name, data)`, `load_wallet_data(name)` | Lưu/đọc private key & redeem script ra `wallets/<name>.json` |
-| `testnet_api.py` | `TestnetAPIClient`, `get_utxos(...)`, `broadcast_tx(tx)` | Tra cứu UTXO/số dư và broadcast giao dịch lên Testnet4/Testnet3 |
+| `testnet_api.py` | `TestnetAPIClient`, `get_utxos(...)`, `broadcast_tx(tx)` | Tra cứu UTXO/số dư và broadcast giao dịch lên Testnet3/Testnet4 |
 
-### Hàm cần hoàn thiện bởi TV 2 & TV 3
+### Hàm cần hoàn thiện bởi TV 2, TV 3 & TV 4
 - **TV 2 (`task1_p2pkh.py`):** `generate_p2pkh_wallet`, `create_signed_p2pkh_tx`, `spend_p2pkh_funds`.
-- **TV 3 (`task2_multisig.py`):** `generate_multisig_2of2_wallet`, `create_signed_multisig_tx`, `spend_multisig_funds` *(lưu ý thêm `OP_0` ở đầu `scriptSig` cho `OP_CHECKMULTISIG`)*.
-- **TV 4 (`tests/test_scripts.py`):** Gỡ `@pytest.mark.skip` và viết test `VerifyScript` cho 6 kịch bản P2PKH & Multisig 2-of-2.
+- **TV 3 & TV 4 (`task2_multisig.py`):** `generate_multisig_2of2_wallet`, `create_signed_multisig_tx`, `spend_multisig_funds` *(lưu ý thêm `OP_0` ở đầu `scriptSig` cho `OP_CHECKMULTISIG`)*.
+- **TV 5 (`tests/test_scripts.py`):** Gỡ `@pytest.mark.skip` và viết test `VerifyScript` cho 6 kịch bản P2PKH & Multisig 2-of-2.

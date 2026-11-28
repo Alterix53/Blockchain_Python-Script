@@ -1,6 +1,6 @@
 """Task 2: Multisignature Transactions — 2-of-2 Multisig (P2SH).
 
-Owner: Member 3 (Developer — Task 2)
+Owner: Members 3 & 4 (Developers — Task 2)
 
 Interface Contract (defined by Member 1 so `main.py` and `tests/test_scripts.py`
 can integrate seamlessly once implemented):
@@ -45,7 +45,7 @@ def generate_multisig_2of2_wallet(
         - `wallet_file` (str | None): Path to saved JSON file if `save_name` is set
     """
     raise NotImplementedError(
-        "Task 2 (`generate_multisig_2of2_wallet`) is owned by Member 3 and not yet implemented."
+        "Task 2 (`generate_multisig_2of2_wallet`) is owned by Members 3 & 4 and not yet implemented."
     )
 
 
@@ -67,7 +67,7 @@ def create_signed_multisig_tx(
     `redeem_script`) and include leading `OP_0` in `scriptSig`.
     """
     raise NotImplementedError(
-        "Task 2 (`create_signed_multisig_tx`) is owned by Member 3 and not yet implemented."
+        "Task 2 (`create_signed_multisig_tx`) is owned by Members 3 & 4 and not yet implemented."
     )
 
 
@@ -92,5 +92,5 @@ def spend_multisig_funds(
         - `explorer_url` (str): Public Explorer link for the broadcast TXID
     """
     raise NotImplementedError(
-        "Task 2 (`spend_multisig_funds`) is owned by Member 3 and not yet implemented."
+        "Task 2 (`spend_multisig_funds`) is owned by Members 3 & 4 and not yet implemented."
     )

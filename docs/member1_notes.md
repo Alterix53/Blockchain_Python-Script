@@ -1,6 +1,6 @@
-# Ghi chú bàn giao Báo cáo — Thành viên 1 (Core Architecture & Testnet API)
+# Ghi chú Báo cáo — Thành viên 1 (Core Architecture & Testnet API)
 
-> **Lưu ý cho Thành viên 5:** Tài liệu này tuân thủ quy định của Lab 2 (**không chèn mã nguồn**). Bạn có thể trực tiếp tích hợp nội dung bên dưới vào các mục *Project Structure*, *Design & Implementation Remarks*, *System Operation*, *Challenges Encountered* và *Lessons Learned* trong `Report.pdf`.
+> **Lưu ý:** Tài liệu này là phần báo cáo của Thành viên 1, tuân thủ quy định của Lab 2 (**không chèn mã nguồn**). Mỗi thành viên khác tự viết phần báo cáo tương ứng cho công việc mình thực hiện trước khi ghép vào `Report.pdf`.
 
 ---
 
@@ -24,7 +24,7 @@ Hệ thống được thiết kế theo mô hình **phân tầng mô-đun (layer
 
 4. **Tầng điều phối & hợp đồng giao diện (`main.py`, `task1_p2pkh.py`, `task2_multisig.py`):**
    - Cung cấp giao diện dòng lệnh (CLI) thống nhất hỗ trợ cả tham số dòng lệnh trực tiếp và trình đơn tương tác cho buổi demo.
-   - Định nghĩa rõ ràng hợp đồng giao diện (tên hàm, tham số đầu vào, cấu trúc kết quả trả về) giữa Thành viên 1 với Thành viên 2 (P2PKH), Thành viên 3 (Multisig 2-of-2) và Thành viên 4 (Kiểm thử kịch bản), cho phép cả nhóm làm việc song song trên các nhánh Git độc lập.
+   - Định nghĩa rõ ràng hợp đồng giao diện (tên hàm, tham số đầu vào, cấu trúc kết quả trả về) giữa Thành viên 1 với Thành viên 2 (P2PKH), Thành viên 3 & Thành viên 4 (Multisig 2-of-2) và Thành viên 5 (Kiểm thử kịch bản), cho phép cả nhóm làm việc song song trên các nhánh Git độc lập.
 
 ---
 

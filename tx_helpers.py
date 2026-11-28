@@ -1,7 +1,7 @@
 """Shared Bitcoin transaction building utilities for Task 1 (P2PKH) and Task 2 (Multisig).
 
 Implements the helper functions referenced in Lab 02.pdf (`create_txin`, `create_txout`)
-plus fee estimation and change-output calculation so Member 2 and Member 3 can focus
+plus fee estimation and change-output calculation so Members 2, 3, and 4 can focus
 strictly on script generation and signing.
 """
 

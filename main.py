@@ -184,7 +184,7 @@ def cmd_task1(args: argparse.Namespace) -> int:
 
 
 def cmd_task2(args: argparse.Namespace) -> int:
-    """Dispatch Task 2 (2-of-2 Multisig P2SH) commands to Member 3's module."""
+    """Dispatch Task 2 (2-of-2 Multisig P2SH) commands to Members 3 & 4's module."""
     import task2_multisig
 
     init_bitcoin_network(args.network)
@@ -242,7 +242,7 @@ def run_interactive_menu(network: str) -> int:
         print("4. Broadcast raw transaction hex")
         print("5. List saved wallets")
         print("6. Task 1: Generate P2PKH wallet (Member 2)")
-        print("7. Task 2: Generate 2-of-2 Multisig P2SH wallet (Member 3)")
+        print("7. Task 2: Generate 2-of-2 Multisig P2SH wallet (Members 3 & 4)")
         print("0. Exit")
 
         choice = input("Select an option: ").strip()
@@ -340,7 +340,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_t1_spend.set_defaults(func=cmd_task1)
 
     # task2
-    p_t2 = subparsers.add_parser("task2", help="Task 2: 2-of-2 Multisig P2SH operations (Member 3)")
+    p_t2 = subparsers.add_parser("task2", help="Task 2: 2-of-2 Multisig P2SH operations (Members 3 & 4)")
     t2_sub = p_t2.add_subparsers(dest="action", required=True)
     p_t2_gen = t2_sub.add_parser("generate", help="Generate a 2-of-2 Multisig P2SH wallet")
     p_t2_gen.add_argument("--name", default="task2_multisig", help="Wallet filename (without .json)")
