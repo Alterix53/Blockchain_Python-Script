@@ -88,28 +88,21 @@ def cmd_utxos(args: argparse.Namespace) -> int:
 
 
 def cmd_tx(args: argparse.Namespace) -> int:
-    """Inspect a transaction on Bitcoin Testnet."""
-    cfg = init_bitcoin_network(args.network)
-    client = TestnetAPIClient(network=cfg.name)
-    txid = args.txid.strip()
-    try:
-        tx_data = client.get_tx(txid)
-    except TestnetAPIError as exc:
-        print(f"[ERROR] Could not fetch transaction {txid}: {exc}", file=sys.stderr)
-        return 1
+    """Inspect a transaction on Bitcoin Testnet.
 
-    status = tx_data.get("status") or {}
-    confirmed = status.get("confirmed", False)
-    print(f"=== Transaction ({cfg.name}) ===")
-    print(f"TXID          : {tx_data.get('txid', txid)}")
-    print(f"Explorer      : {client.get_tx_explorer_url(txid)}")
+    Owner: Member 5 (QA — Transaction Inspection & Script Verification)
+
+    TODO (Member 5):
+    - Call `init_bitcoin_network(args.network)` and `TestnetAPIClient(network=cfg.name)`.
+    - Fetch decoded transaction JSON via `client.get_tx(args.txid.strip())`.
+    - Display TXID, Explorer link, confirmation status, size/weight, fee,
+      input/output counts, and `scriptSig` / `scriptPubKey` details for report evidence.
+    """
     print(
-        f"Status        : {'Confirmed @ block ' + str(status.get('block_height')) if confirmed else 'Unconfirmed (in mempool)'}"
+        "[PENDING] CLI `tx` inspection (`cmd_tx`) is owned by Member 5 and not yet implemented.",
+        file=sys.stderr,
     )
-    print(f"Size / Weight : {tx_data.get('size')} bytes / {tx_data.get('weight')} WU")
-    print(f"Fee           : {tx_data.get('fee')} sats")
-    print(f"Inputs / Outs : {len(tx_data.get('vin', []))} / {len(tx_data.get('vout', []))}")
-    return 0
+    return 2
 
 
 def cmd_broadcast(args: argparse.Namespace) -> int:
@@ -141,94 +134,42 @@ def cmd_wallets(_args: argparse.Namespace) -> int:
 
 
 def cmd_task1(args: argparse.Namespace) -> int:
-    """Dispatch Task 1 (P2PKH) commands to Member 2's module."""
-    import task1_p2pkh
+    """Dispatch Task 1 (P2PKH) commands to Member 2's module.
 
-    init_bitcoin_network(args.network)
-    try:
-        if args.action == "generate":
-            result = task1_p2pkh.generate_p2pkh_wallet(save_name=args.name)
-            print(json.dumps(result, indent=2))
-            return 0
-        if args.action == "spend":
-            private_key_wif = args.private_key
-            if not private_key_wif and args.wallet:
-                wallet = load_wallet_data(args.wallet)
-                private_key_wif = wallet["private_key_wif"]
-            if not private_key_wif:
-                print(
-                    "[ERROR] Provide either --wallet <name> or --private-key <wif>.",
-                    file=sys.stderr,
-                )
-                return 1
-            result = task1_p2pkh.spend_p2pkh_funds(
-                private_key_wif=private_key_wif,
-                txid=args.txid,
-                output_index=args.vout,
-                utxo_value=args.utxo_value,
-                destination_address=args.to,
-                amount_to_send=args.amount,
-                fee_sats=args.fee,
-                change_address=args.change_address,
-                network=args.network,
-            )
-            print(json.dumps(result, indent=2))
-            return 0
-    except NotImplementedError as exc:
-        print(f"[PENDING] {exc}", file=sys.stderr)
-        return 2
-    except Exception as exc:
-        print(f"[ERROR] Task 1 failed: {exc}", file=sys.stderr)
-        return 1
-    return 1
+    Owner: Member 2 (Developer — Task 1)
+
+    TODO (Member 2):
+    - Call `init_bitcoin_network(args.network)`.
+    - For `args.action == "generate"`: call `task1_p2pkh.generate_p2pkh_wallet(save_name=args.name)`.
+    - For `args.action == "spend"`: load `private_key_wif` from `--private-key` or
+      `load_wallet_data(args.wallet)`, then call `task1_p2pkh.spend_p2pkh_funds(...)`.
+    - Print JSON output and handle errors cleanly.
+    """
+    print(
+        "[PENDING] CLI `task1` (`cmd_task1`) is owned by Member 2 and not yet implemented.",
+        file=sys.stderr,
+    )
+    return 2
 
 
 def cmd_task2(args: argparse.Namespace) -> int:
-    """Dispatch Task 2 (2-of-2 Multisig P2SH) commands to Members 3 & 4's module."""
-    import task2_multisig
+    """Dispatch Task 2 (2-of-2 Multisig P2SH) commands to Members 3 & 4's module.
 
-    init_bitcoin_network(args.network)
-    try:
-        if args.action == "generate":
-            result = task2_multisig.generate_multisig_2of2_wallet(save_name=args.name)
-            print(json.dumps(result, indent=2))
-            return 0
-        if args.action == "spend":
-            pk1, pk2, redeem_hex = args.private_key1, args.private_key2, args.redeem_script
-            if args.wallet:
-                wallet = load_wallet_data(args.wallet)
-                pk1 = pk1 or wallet["private_key1_wif"]
-                pk2 = pk2 or wallet["private_key2_wif"]
-                redeem_hex = redeem_hex or wallet["redeem_script_hex"]
-            if not (pk1 and pk2 and redeem_hex):
-                print(
-                    "[ERROR] Provide --wallet <name> or all of --private-key1, "
-                    "--private-key2, --redeem-script.",
-                    file=sys.stderr,
-                )
-                return 1
-            result = task2_multisig.spend_multisig_funds(
-                private_key1_wif=pk1,
-                private_key2_wif=pk2,
-                redeem_script_hex=redeem_hex,
-                txid=args.txid,
-                output_index=args.vout,
-                utxo_value=args.utxo_value,
-                destination_address=args.to,
-                amount_to_send=args.amount,
-                fee_sats=args.fee,
-                change_address=args.change_address,
-                network=args.network,
-            )
-            print(json.dumps(result, indent=2))
-            return 0
-    except NotImplementedError as exc:
-        print(f"[PENDING] {exc}", file=sys.stderr)
-        return 2
-    except Exception as exc:
-        print(f"[ERROR] Task 2 failed: {exc}", file=sys.stderr)
-        return 1
-    return 1
+    Owner: Members 3 & 4 (Developers — Task 2)
+
+    TODO (Members 3 & 4):
+    - Call `init_bitcoin_network(args.network)`.
+    - For `args.action == "generate"`: call `task2_multisig.generate_multisig_2of2_wallet(save_name=args.name)`.
+    - For `args.action == "spend"`: load `private_key1_wif`, `private_key2_wif`, and
+      `redeem_script_hex` from CLI args or `load_wallet_data(args.wallet)`, then call
+      `task2_multisig.spend_multisig_funds(...)`.
+    - Print JSON output and handle errors cleanly.
+    """
+    print(
+        "[PENDING] CLI `task2` (`cmd_task2`) is owned by Members 3 & 4 and not yet implemented.",
+        file=sys.stderr,
+    )
+    return 2
 
 
 def run_interactive_menu(network: str) -> int:

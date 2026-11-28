@@ -11,7 +11,7 @@ Code/
 ├── config.py             # (TV 1) Bootstrap OpenSSL trên Windows, SelectParams('testnet'), cấu hình Testnet3/Testnet4
 ├── testnet_api.py        # (TV 1) REST API Client: lấy UTXO, balance, phí, chi tiết tx, broadcast_tx
 ├── wallet_utils.py       # (TV 1) Lưu/tải ví JSON an toàn (wallets/), đổi đơn vị sat/BTC, kiểm tra địa chỉ Testnet
-├── tx_helpers.py         # (TV 1) Hàm nền dùng chung: create_txin, create_txout, tính phí & tiền thối (change)
+├── tx_helpers.py         # (TV 1: tx_to_hex | TV 2: create_txin/txout | TV 3 & 4: tính phí & tiền thối)
 ├── task1_p2pkh.py        # (TV 2) Tạo ví P2PKH, ký SIGHASH_ALL và chi tiêu UTXO P2PKH
 ├── task2_multisig.py     # (TV 3 & TV 4) Tạo ví Multisig 2-of-2 (P2SH), ký 2 khóa + OP_0 và chi tiêu UTXO
 ├── main.py               # (TV 1) CLI thống nhất (subcommands + menu tương tác)
@@ -64,7 +64,7 @@ cp .env.example .env
 | `python main.py` | ✅ Sẵn sàng | Mở menu tương tác (chọn mục `0`–`7`) |
 | `python main.py status` | ✅ Sẵn sàng | Kiểm tra kết nối Testnet, chiều cao block, phí khuyến nghị & link Faucet |
 | `python main.py utxos <addr> [--confirmed-only]` | ✅ Sẵn sàng | Tra cứu số dư (`confirmed`/`unconfirmed`) và danh sách UTXO của địa chỉ |
-| `python main.py tx <txid>` | ✅ Sẵn sàng | Xem chi tiết giao dịch (trạng thái, size/weight, phí, số input/output) |
+| `python main.py tx <txid>` | ⏳ Chờ TV 5 | Xem chi tiết giao dịch (trạng thái, size/weight, phí, số input/output, script) |
 | `python main.py broadcast <raw_tx_hex>` | ✅ Sẵn sàng | Phát sóng (broadcast) chuỗi giao dịch đã ký lên mạng Testnet |
 | `python main.py wallets` | ✅ Sẵn sàng | Liệt kê các tệp ví JSON đã lưu trong `wallets/` |
 | `python main.py task1 generate / spend` | ⏳ Chờ TV 2 | Tạo ví P2PKH và chi tiêu UTXO P2PKH |
@@ -164,10 +164,10 @@ pytest tests/test_scripts.py -v     # Tests VerifyScript offline cho P2PKH & Mul
 
 | Thành viên | Nhánh Git | Phạm vi Code phụ trách | Phần Báo cáo tự viết |
 | :--- | :--- | :--- | :--- |
-| **TV 1** | `main` | Core (`config.py`, `testnet_api.py`, `wallet_utils.py`, `tx_helpers.py`, `main.py`, `tests/test_core_api.py`) | Kiến trúc hệ thống, Testnet API, bảo mật ví & CLI (`docs/member1_notes.md`) |
-| **TV 2** | `feat/task1-p2pkh` | `task1_p2pkh.py` (Task 1 — P2PKH) | Nguyên lý & quy trình tạo ví, ký `SIGHASH_ALL` và chi tiêu P2PKH |
-| **TV 3 & TV 4** | `feat/task2-multisig` | `task2_multisig.py` (Task 2 — 2-of-2 Multisig P2SH) | Nguyên lý P2SH 2-of-2 Multisig, `redeemScript`, xử lý `OP_0` cho `OP_CHECKMULTISIG` và phần việc mỗi người đảm nhận |
-| **TV 5** | `feat/script-tests` | `tests/test_scripts.py` (6 kịch bản `VerifyScript` offline) | Kiểm thử `VerifyScript`, đánh giá kịch bản đúng/lỗi, tổng hợp & rà soát `Report.pdf` |
+| **TV 1** | `main` | Core (`config.py`, `testnet_api.py`, `wallet_utils.py`, `tx_helpers.py: tx_to_hex`, `main.py` khung CLI + `status`/`utxos`/`broadcast`/`wallets`, `tests/test_core_api.py`) | Kiến trúc hệ thống, Testnet API, bảo mật ví & khung CLI (`docs/member1_notes.md`) |
+| **TV 2** | `feat/task1-p2pkh` | `tx_helpers.py` (`create_txin`, `create_txout`), `task1_p2pkh.py`, `main.py` (`cmd_task1`) | Nguyên lý & quy trình tạo input/output, tạo ví, ký `SIGHASH_ALL` và chi tiêu P2PKH |
+| **TV 3 & TV 4** | `feat/task2-multisig` | `tx_helpers.py` (`estimate_tx_vbytes`, `calculate_fee`, `build_outputs_with_change`), `task2_multisig.py`, `main.py` (`cmd_task2`) | Nguyên lý P2SH 2-of-2 Multisig, ước lượng phí/tiền thối chống dust, `redeemScript`, xử lý `OP_0` cho `OP_CHECKMULTISIG` |
+| **TV 5** | `feat/script-tests` | `tests/test_scripts.py` (6 kịch bản `VerifyScript` offline), `main.py` (`cmd_tx`) | Kiểm thử `VerifyScript`, tra cứu & phân tích giao dịch on-chain, tổng hợp & rà soát `Report.pdf` |
 
 - **Tuyệt đối không commit** thư mục `wallets/` hoặc file `.env` (đã được chặn trong `.gitignore`).
 
@@ -181,7 +181,7 @@ pytest tests/test_scripts.py -v     # Tests VerifyScript offline cho P2PKH & Mul
 | `wallet_utils.py` | `save_wallet_data(name, data)`, `load_wallet_data(name)` | Lưu/đọc private key & redeem script ra `wallets/<name>.json` |
 | `testnet_api.py` | `TestnetAPIClient`, `get_utxos(...)`, `broadcast_tx(tx)` | Tra cứu UTXO/số dư và broadcast giao dịch lên Testnet3/Testnet4 |
 
-### Hàm cần hoàn thiện bởi TV 2, TV 3 & TV 4
-- **TV 2 (`task1_p2pkh.py`):** `generate_p2pkh_wallet`, `create_signed_p2pkh_tx`, `spend_p2pkh_funds`.
-- **TV 3 & TV 4 (`task2_multisig.py`):** `generate_multisig_2of2_wallet`, `create_signed_multisig_tx`, `spend_multisig_funds` *(lưu ý thêm `OP_0` ở đầu `scriptSig` cho `OP_CHECKMULTISIG`)*.
-- **TV 5 (`tests/test_scripts.py`):** Gỡ `@pytest.mark.skip` và viết test `VerifyScript` cho 6 kịch bản P2PKH & Multisig 2-of-2.
+### Hàm cần hoàn thiện bởi các thành viên
+- **TV 2:** `create_txin`, `create_txout` (`tx_helpers.py`); `generate_p2pkh_wallet`, `create_signed_p2pkh_tx`, `spend_p2pkh_funds` (`task1_p2pkh.py`); `cmd_task1` (`main.py`).
+- **TV 3 & TV 4:** `estimate_tx_vbytes`, `calculate_fee`, `build_outputs_with_change` (`tx_helpers.py`); `generate_multisig_2of2_wallet`, `create_signed_multisig_tx`, `spend_multisig_funds` (`task2_multisig.py`, *lưu ý thêm `OP_0` ở đầu `scriptSig` cho `OP_CHECKMULTISIG`*); `cmd_task2` (`main.py`).
+- **TV 5:** `cmd_tx` (`main.py`); gỡ `@pytest.mark.skip` và viết test `VerifyScript` cho 6 kịch bản P2PKH & Multisig 2-of-2 (`tests/test_scripts.py`). *(Sau khi TV 2/3/4 xong `tx_helpers.py`, gỡ 3 dấu `@pytest.mark.skip` tương ứng trong `tests/test_core_api.py` để kiểm tra.)*

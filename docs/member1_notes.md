@@ -19,7 +19,7 @@ Hệ thống được thiết kế theo mô hình **phân tầng mô-đun (layer
    - Hỗ trợ cơ chế tự động chuyển sang máy chủ dự phòng khi gặp lỗi kết nối hoặc lỗi phía máy chủ (HTTP 5xx/429), nhưng lập tức trả về thông báo gốc từ nút Bitcoin nếu giao dịch vi phạm quy tắc đồng thuận (HTTP 400) để lập trình viên dễ dàng gỡ lỗi.
 
 3. **Tầng tiện ích giao dịch & quản lý ví (`tx_helpers.py`, `wallet_utils.py`):**
-   - Hiện thực hóa các hàm tạo đầu vào/đầu ra giao dịch vốn chỉ được nêu ở mức mã giả trong đề bài, đồng thời tự động hóa các bước dễ gây sai sót như đảo thứ tự byte của mã giao dịch (`txid`), kiểm tra tính hợp lệ của địa chỉ Testnet, ước lượng kích thước ảo (vB) để tính phí miner, và tự động xử lý đầu ra tiền thối (change output) theo ngưỡng bụi (dust threshold = 546 satoshis).
+   - Định nghĩa sẵn hợp đồng giao diện cho các hàm tạo đầu vào/đầu ra, tính phí và tiền thối chống bụi (`DUST_THRESHOLD_SATS = 546`) để Thành viên 2, 3, 4 hiện thực hóa trực tiếp cùng Task 1 & Task 2, đồng thời cung cấp sẵn hàm tuần tự hóa giao dịch (`tx_to_hex`).
    - Lưu trữ khóa bí mật và kịch bản quy đổi (redeem script) dưới dạng tệp JSON cục bộ trong thư mục được loại trừ khỏi Git nhằm tránh thất lạc khóa sau khi nhận tBTC từ Faucet và ngăn rò rỉ khóa lên kho lưu trữ chung.
 
 4. **Tầng điều phối & hợp đồng giao diện (`main.py`, `task1_p2pkh.py`, `task2_multisig.py`):**

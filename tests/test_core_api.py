@@ -160,6 +160,7 @@ def test_wallet_json_persistence(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.skip(reason="Pending Member 2 implementation of create_txin in tx_helpers.py")
 def test_create_txin_reverses_txid_endianness():
     txid = "01" + "ab" * 30 + "ff"
     txin = create_txin(txid, 1)
@@ -173,6 +174,7 @@ def test_create_txin_reverses_txid_endianness():
         create_txin(txid, -1)
 
 
+@pytest.mark.skip(reason="Pending Members 2, 3 & 4 implementation of create_txout / build_outputs_with_change in tx_helpers.py")
 def test_create_txout_and_change_outputs():
     priv1 = CBitcoinSecret.from_secret_bytes(b"\x11" * 32)
     priv2 = CBitcoinSecret.from_secret_bytes(b"\x22" * 32)
@@ -227,6 +229,7 @@ def test_create_txout_and_change_outputs():
         )
 
 
+@pytest.mark.skip(reason="Pending Members 3 & 4 implementation of estimate_tx_vbytes / calculate_fee in tx_helpers.py")
 def test_fee_estimation():
     p2pkh_vb = estimate_tx_vbytes(1, 2, is_p2sh_2of2=False)
     p2sh_vb = estimate_tx_vbytes(1, 2, is_p2sh_2of2=True)
