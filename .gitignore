@@ -1,0 +1,30 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local environment & sensitive wallet keys (NEVER commit private keys!)
+.env
+wallets/
+*.wif
+*.key
+
+# Build & PyInstaller artifacts
+build/
+dist/
+*.spec
+*.egg-info/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
