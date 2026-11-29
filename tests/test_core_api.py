@@ -356,6 +356,12 @@ def test_cli_status_and_stub_handling(capsys):
     # Invalid address on utxos subcommand returns exit code 1
     assert cli_main(["utxos", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"]) == 1
 
-    # Calling Task 1 / Task 2 stubs returns exit code 2 (pending) gracefully
-    assert cli_main(["task1", "generate"]) == 2
+    # Task 1 CLI is implemented (mock wallet generation to avoid writing to wallets/)
+    with patch(
+        "task1_p2pkh.generate_p2pkh_wallet",
+        return_value={"address": "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn", "wallet_file": None},
+    ):
+        assert cli_main(["task1", "generate"]) == 0
+
+    # Calling Task 2 stub still returns exit code 2 (pending) gracefully
     assert cli_main(["task2", "generate"]) == 2

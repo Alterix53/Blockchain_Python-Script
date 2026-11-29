@@ -137,19 +137,54 @@ def cmd_task1(args: argparse.Namespace) -> int:
     """Dispatch Task 1 (P2PKH) commands to Member 2's module.
 
     Owner: Member 2 (Developer — Task 1)
-
-    TODO (Member 2):
-    - Call `init_bitcoin_network(args.network)`.
-    - For `args.action == "generate"`: call `task1_p2pkh.generate_p2pkh_wallet(save_name=args.name)`.
-    - For `args.action == "spend"`: load `private_key_wif` from `--private-key` or
-      `load_wallet_data(args.wallet)`, then call `task1_p2pkh.spend_p2pkh_funds(...)`.
-    - Print JSON output and handle errors cleanly.
     """
-    print(
-        "[PENDING] CLI `task1` (`cmd_task1`) is owned by Member 2 and not yet implemented.",
-        file=sys.stderr,
-    )
-    return 2
+    cfg = init_bitcoin_network(args.network)
+    import task1_p2pkh
+
+    try:
+        if args.action == "generate":
+            result = task1_p2pkh.generate_p2pkh_wallet(save_name=args.name)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+
+        if args.action == "spend":
+            if args.private_key:
+                private_key_wif = args.private_key.strip()
+            elif args.wallet:
+                wallet = load_wallet_data(args.wallet)
+                private_key_wif = wallet.get("private_key_wif")
+                if not private_key_wif:
+                    print(
+                        f"[ERROR] Wallet '{args.wallet}' does not contain 'private_key_wif'.",
+                        file=sys.stderr,
+                    )
+                    return 1
+            else:
+                print(
+                    "[ERROR] Provide either --private-key or --wallet for task1 spend.",
+                    file=sys.stderr,
+                )
+                return 1
+
+            result = task1_p2pkh.spend_p2pkh_funds(
+                private_key_wif=private_key_wif,
+                txid=args.txid,
+                output_index=args.vout,
+                utxo_value=args.utxo_value,
+                destination_address=args.to,
+                amount_to_send=args.amount,
+                fee_sats=args.fee,
+                change_address=args.change_address,
+                network=cfg.name,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+    except (ValueError, FileNotFoundError, KeyError, BroadcastError, TestnetAPIError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    print(f"[ERROR] Unknown task1 action: {args.action}", file=sys.stderr)
+    return 1
 
 
 def cmd_task2(args: argparse.Namespace) -> int:

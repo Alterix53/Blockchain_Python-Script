@@ -8,14 +8,19 @@ Ownership split:
 
 from __future__ import annotations
 
+import re
+
 from config import DEFAULT_FEE_RATE, init_bitcoin_network
+from wallet_utils import is_valid_testnet_address
 
 # Ensure Testnet parameters & OpenSSL are ready before importing bitcoin.core
 init_bitcoin_network()
 
-from bitcoin.core import CMutableTxIn, CMutableTxOut, CTransaction
+from bitcoin.core import CMutableTxIn, CMutableTxOut, COutPoint, CTransaction, lx
+from bitcoin.wallet import CBitcoinAddress
 
 DUST_THRESHOLD_SATS = 546
+_TXID_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def create_txin(
@@ -33,9 +38,15 @@ def create_txin(
     - Convert big-endian display `txid` to little-endian internal byte order
       using `lx(txid)` and construct `CMutableTxIn(COutPoint(...), nSequence=sequence)`.
     """
-    raise NotImplementedError(
-        "Helper `create_txin` is owned by Member 2 and not yet implemented."
-    )
+    if not isinstance(txid, str) or not _TXID_HEX_RE.fullmatch(txid.strip()):
+        raise ValueError("txid must be a 64-character hexadecimal string.")
+    if isinstance(output_index, bool) or not isinstance(output_index, int) or not (0 <= output_index <= 0xFFFFFFFF):
+        raise ValueError("output_index must be a non-negative 32-bit integer.")
+    if isinstance(sequence, bool) or not isinstance(sequence, int) or not (0 <= sequence <= 0xFFFFFFFF):
+        raise ValueError("sequence must be an integer between 0 and 0xFFFFFFFF.")
+
+    prevout = COutPoint(lx(txid.strip()), output_index)
+    return CMutableTxIn(prevout, nSequence=sequence)
 
 
 def create_txout(
@@ -51,9 +62,13 @@ def create_txout(
     - Convert `destination_address` to `scriptPubKey` via `CBitcoinAddress(...).to_scriptPubKey()`
       and return `CMutableTxOut(amount_sats, script_pubkey)`.
     """
-    raise NotImplementedError(
-        "Helper `create_txout` is owned by Member 2 and not yet implemented."
-    )
+    if isinstance(amount_sats, bool) or not isinstance(amount_sats, int) or amount_sats <= 0:
+        raise ValueError("amount_sats must be a positive integer.")
+    if not isinstance(destination_address, str) or not is_valid_testnet_address(destination_address):
+        raise ValueError(f"Invalid Bitcoin Testnet address: {destination_address!r}")
+
+    script_pubkey = CBitcoinAddress(destination_address.strip()).to_scriptPubKey()
+    return CMutableTxOut(amount_sats, script_pubkey)
 
 
 def estimate_tx_vbytes(
