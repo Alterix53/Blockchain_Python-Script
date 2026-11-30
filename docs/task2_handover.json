@@ -1,0 +1,14 @@
+{
+  "address": "2MyKgaeZAkt8Me3gpZNPuD23THWUkD2FS1q",
+  "redeem_script_hex": "5221032f2b7025bf6cab4d688965cbd4d2aae69a575500793648f8c36d827adc623462210241fbd0000312e9b7654039f833678551805947091a24858da7328e5b0ba89f7952ae",
+  "public_key1_hex": "032f2b7025bf6cab4d688965cbd4d2aae69a575500793648f8c36d827adc623462",
+  "public_key2_hex": "0241fbd0000312e9b7654039f833678551805947091a24858da7328e5b0ba89f79",
+  "network": "testnet3",
+  "utxo": {
+    "txid": "d24c788369db04401c6742440e9ef5602ad9bb7d2b8abbb79cddc85e9dc96569",
+    "vout": 0,
+    "value_sats": 50000,
+    "confirmed": true,
+    "block_height": 5394381
+  }
+}

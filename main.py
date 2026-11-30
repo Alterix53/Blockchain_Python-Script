@@ -191,19 +191,23 @@ def cmd_task2(args: argparse.Namespace) -> int:
     """Dispatch Task 2 (2-of-2 Multisig P2SH) commands to Members 3 & 4's module.
 
     Owner: Members 3 & 4 (Developers — Task 2)
-
-    TODO (Members 3 & 4):
-    - Call `init_bitcoin_network(args.network)`.
-    - For `args.action == "generate"`: call `task2_multisig.generate_multisig_2of2_wallet(save_name=args.name)`.
-    - For `args.action == "spend"`: load `private_key1_wif`, `private_key2_wif`, and
-      `redeem_script_hex` from CLI args or `load_wallet_data(args.wallet)`, then call
-      `task2_multisig.spend_multisig_funds(...)`.
-    - Print JSON output and handle errors cleanly.
     """
-    print(
-        "[PENDING] CLI `task2` (`cmd_task2`) is owned by Members 3 & 4 and not yet implemented.",
-        file=sys.stderr,
-    )
+    init_bitcoin_network(args.network)
+    import task2_multisig
+
+    try:
+        if args.action == "generate":
+            result = task2_multisig.generate_multisig_2of2_wallet(save_name=args.name)
+            # Private keys are already in wallet_file; keep them out of terminals/screenshots.
+            for key in ("private_key1_wif", "private_key2_wif"):
+                result[key] = "<hidden - see wallet_file>"
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+    except (ValueError, FileNotFoundError, KeyError, BroadcastError, TestnetAPIError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    print("[PENDING] `task2 spend` (Part B) is not implemented yet.", file=sys.stderr)
     return 2
 
 

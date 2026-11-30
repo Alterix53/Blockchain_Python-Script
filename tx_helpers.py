@@ -20,6 +20,13 @@ from bitcoin.core import CMutableTxIn, CMutableTxOut, COutPoint, CTransaction, l
 from bitcoin.wallet import CBitcoinAddress
 
 DUST_THRESHOLD_SATS = 546
+
+# Legacy (non-SegWit) size model. For legacy transactions 1 byte = 1 vB.
+TX_OVERHEAD_VBYTES = 10       # version 4 + vin count 1 + vout count 1 + locktime 4
+P2PKH_INPUT_VBYTES = 148      # outpoint 36 + length 1 + scriptSig ~107 + sequence 4
+P2SH_2OF2_INPUT_VBYTES = 260  # outpoint 36 + length 1 + scriptSig 219 + sequence 4
+LEGACY_OUTPUT_VBYTES = 34     # P2PKH output (a P2SH output is 32, rounded up to stay safe)
+
 _TXID_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -71,6 +78,12 @@ def create_txout(
     return CMutableTxOut(amount_sats, script_pubkey)
 
 
+def _require_positive_int(value: int, name: str) -> None:
+    """Reject non-integers, bool (a subclass of int in Python), zero and negatives."""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer.")
+
+
 def estimate_tx_vbytes(
     num_inputs: int,
     num_outputs: int,
@@ -83,12 +96,14 @@ def estimate_tx_vbytes(
     Expected formula:
     - Overhead: 10 vB (version + input/output varints + locktime)
     - P2PKH input: ~148 vB
-    - P2SH 2-of-2 multisig input: ~297 vB (OP_0 + 2 DER sigs + 2-of-2 redeemScript)
+    - P2SH 2-of-2 multisig input: 260 vB, because
+      scriptSig = OP_0 (1) + 2 * [push 1 + signature 72] + push 1 + redeemScript 71 = 219
     - Legacy P2PKH/P2SH output: ~34 vB
     """
-    raise NotImplementedError(
-        "Helper `estimate_tx_vbytes` is owned by Members 3 & 4 and not yet implemented."
-    )
+    _require_positive_int(num_inputs, "num_inputs")
+    _require_positive_int(num_outputs, "num_outputs")
+    input_vbytes = P2SH_2OF2_INPUT_VBYTES if is_p2sh_2of2 else P2PKH_INPUT_VBYTES
+    return TX_OVERHEAD_VBYTES + input_vbytes * num_inputs + LEGACY_OUTPUT_VBYTES * num_outputs
 
 
 def calculate_fee(
@@ -105,9 +120,8 @@ def calculate_fee(
     - Validate `fee_rate_sat_vb > 0`.
     - Return `estimate_tx_vbytes(...) * fee_rate_sat_vb`.
     """
-    raise NotImplementedError(
-        "Helper `calculate_fee` is owned by Members 3 & 4 and not yet implemented."
-    )
+    _require_positive_int(fee_rate_sat_vb, "fee_rate_sat_vb")
+    return estimate_tx_vbytes(num_inputs, num_outputs, is_p2sh_2of2) * fee_rate_sat_vb
 
 
 def build_outputs_with_change(
@@ -130,9 +144,24 @@ def build_outputs_with_change(
       append a change output via `create_txout(change_sats, change_address)`;
       otherwise donate tiny dust change to the miner fee.
     """
-    raise NotImplementedError(
-        "Helper `build_outputs_with_change` is owned by Members 3 & 4 and not yet implemented."
-    )
+    _require_positive_int(utxo_value, "utxo_value")
+    _require_positive_int(amount_to_send, "amount_to_send")
+    _require_positive_int(fee_sats, "fee_sats")
+    if amount_to_send < dust_limit:
+        raise ValueError(
+            f"amount_to_send ({amount_to_send} sats) is below dust limit ({dust_limit} sats)."
+        )
+    if utxo_value < amount_to_send + fee_sats:
+        raise ValueError(
+            f"Insufficient UTXO value: {utxo_value} sats < "
+            f"amount ({amount_to_send}) + fee ({fee_sats})."
+        )
+
+    outputs = [create_txout(amount_to_send, destination_address)]
+    change_sats = utxo_value - amount_to_send - fee_sats
+    if change_sats >= dust_limit:
+        outputs.append(create_txout(change_sats, change_address))
+    return outputs
 
 
 def tx_to_hex(tx: CTransaction) -> str:
