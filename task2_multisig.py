@@ -25,15 +25,22 @@ import os
 from typing import Any, Optional
 
 from config import init_bitcoin_network
-from testnet_api import TestnetAPIClient, UTXO
-from wallet_utils import get_wallet_dir, save_wallet_data
+from testnet_api import TestnetAPIClient, TestnetAPIError, UTXO
+from tx_helpers import DUST_THRESHOLD_SATS, build_outputs_with_change, calculate_fee, create_txin, tx_to_hex
+from wallet_utils import get_wallet_dir, is_valid_testnet_address, save_wallet_data
 
 init_bitcoin_network()
 
-from bitcoin.base58 import Base58Error
-from bitcoin.core import CMutableTransaction, x
+from bitcoin.base58 import Base58Error, CBase58Data
+from bitcoin.core import CMutableTransaction, MoneyRange, ValidationError, b2lx, x
 from bitcoin.core.key import CPubKey
-from bitcoin.core.script import CScript, OP_2, OP_CHECKMULTISIG
+from bitcoin.core.script import CScript, OP_0, OP_2, OP_CHECKMULTISIG, SIGHASH_ALL, SignatureHash
+from bitcoin.core.scripteval import (
+    SCRIPT_VERIFY_CLEANSTACK,
+    SCRIPT_VERIFY_NULLDUMMY,
+    SCRIPT_VERIFY_P2SH,
+    VerifyScript,
+)
 from bitcoin.wallet import CBitcoinSecret, P2SHBitcoinAddress
 
 # ---------------------------------------------------------------------------
@@ -178,6 +185,30 @@ def build_handover(wallet: dict[str, Any], utxo: UTXO, network: str) -> dict[str
 # ---------------------------------------------------------------------------
 
 
+_SECP256K1_ORDER = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+
+
+def _read_multisig_secret(wif: str, label: str) -> CBitcoinSecret:
+    """Read a compressed Testnet WIF with a valid secp256k1 scalar."""
+    try:
+        payload = CBase58Data(wif.strip())
+        if len(payload) != 33 or payload[-1] != 1:
+            raise ValueError
+        if not 0 < int.from_bytes(payload[:32], "big") < _SECP256K1_ORDER:
+            raise ValueError
+        return CBitcoinSecret(wif.strip())
+    except (Base58Error, AttributeError, IndexError, TypeError, ValueError):
+        raise ValueError(f"Private key {label} must be a valid compressed Testnet WIF.") from None
+
+
+def _read_redeem_script(redeem_script_hex: str) -> CScript:
+    """Decode the supplied script bytes, preserving their P2SH commitment."""
+    try:
+        return CScript(x(redeem_script_hex.strip()))
+    except (ValueError, AttributeError, TypeError):
+        raise ValueError("Redeem script must be valid hexadecimal.") from None
+
+
 def create_signed_multisig_tx(
     private_key1_wif: str,
     private_key2_wif: str,
@@ -195,9 +226,58 @@ def create_signed_multisig_tx(
     Must sign the redeemScript with both keys (matching the key order in
     `redeem_script`) and include leading `OP_0` in `scriptSig`.
     """
-    raise NotImplementedError(
-        "Task 2 (`create_signed_multisig_tx`) is owned by Members 3 & 4 and not yet implemented."
+    init_bitcoin_network()
+    secret1 = _read_multisig_secret(private_key1_wif, "1")
+    secret2 = _read_multisig_secret(private_key2_wif, "2")
+    expected_script = build_redeem_script(secret1.pub.hex(), secret2.pub.hex())
+    redeem_script = _read_redeem_script(redeem_script_hex)
+    if redeem_script != expected_script:
+        raise ValueError("Redeem script must be canonical 2-of-2 and match both keys in order.")
+
+    txin = create_txin(txid, output_index)
+    if txin.prevout.is_null():
+        raise ValueError("A null outpoint cannot be spent.")
+    for name, value in (("utxo_value", utxo_value), ("amount_to_send", amount_to_send)):
+        if type(value) is not int or not MoneyRange(value) or value == 0:
+            raise ValueError(f"{name} must be a positive integer within Bitcoin's money range.")
+
+    source = P2SHBitcoinAddress.from_redeemScript(redeem_script)
+    if change_address is None:
+        change_address = str(source)
+    if not is_valid_testnet_address(change_address):
+        raise ValueError("Invalid Bitcoin Testnet change address.")
+    if not is_valid_testnet_address(destination_address):
+        raise ValueError("Invalid Bitcoin Testnet destination address.")
+
+    if fee_sats is None:
+        fee_with_change = calculate_fee(num_outputs=2, is_p2sh_2of2=True)
+        fee_without_change = calculate_fee(is_p2sh_2of2=True)
+        surplus = utxo_value - amount_to_send
+        if surplus >= fee_with_change + DUST_THRESHOLD_SATS:
+            fee_sats = fee_with_change
+        else:
+            # Absorb the boundary surplus so the helper cannot create change at a lower fee.
+            fee_sats = max(fee_without_change, surplus)
+    outputs = build_outputs_with_change(
+        utxo_value, amount_to_send, destination_address, change_address, fee_sats
     )
+    tx = CMutableTransaction([txin], outputs)
+    sighash = SignatureHash(redeem_script, tx, 0, SIGHASH_ALL)
+    sig1 = secret1.sign(sighash) + bytes([SIGHASH_ALL])
+    sig2 = secret2.sign(sighash) + bytes([SIGHASH_ALL])
+    # CHECKMULTISIG historically pops one extra element. NULLDUMMY requires it empty.
+    tx.vin[0].scriptSig = CScript([OP_0, sig1, sig2, redeem_script])
+    try:
+        VerifyScript(
+            tx.vin[0].scriptSig,
+            source.to_scriptPubKey(),
+            tx,
+            0,
+            flags=(SCRIPT_VERIFY_P2SH, SCRIPT_VERIFY_NULLDUMMY, SCRIPT_VERIFY_CLEANSTACK),
+        )
+    except ValidationError:
+        raise ValueError("Local multisig script verification failed.") from None
+    return tx
 
 
 def spend_multisig_funds(
@@ -220,6 +300,46 @@ def spend_multisig_funds(
         - `raw_tx_hex` (str): Serialized signed transaction hex
         - `explorer_url` (str): Public Explorer link for the broadcast TXID
     """
-    raise NotImplementedError(
-        "Task 2 (`spend_multisig_funds`) is owned by Members 3 & 4 and not yet implemented."
+    cfg = init_bitcoin_network(network)
+    client = TestnetAPIClient(network=cfg.name)
+    prevout = create_txin(txid, output_index).prevout
+    if prevout.is_null():
+        raise ValueError("A null outpoint cannot be spent.")
+    txid = b2lx(prevout.hash)
+    source = P2SHBitcoinAddress.from_redeemScript(_read_redeem_script(redeem_script_hex))
+
+    previous_tx = client.get_tx(txid)
+    outputs = previous_tx.get("vout") if isinstance(previous_tx, dict) else None
+    if not isinstance(outputs, list):
+        raise TestnetAPIError("Invalid previous transaction outputs returned by the Testnet API.")
+    if output_index >= len(outputs):
+        raise ValueError("The referenced output does not exist.")
+    output = outputs[output_index]
+    if not isinstance(output, dict) or type(output.get("value")) is not int:
+        raise TestnetAPIError("Invalid previous output returned by the Testnet API.")
+    if output["value"] != utxo_value:
+        raise ValueError("The previous output value does not match utxo_value.")
+    locking_script = output.get("scriptpubkey")
+    if not isinstance(locking_script, str) or locking_script.lower() != source.to_scriptPubKey().hex():
+        raise ValueError("The previous output locking script does not match the multisig wallet.")
+    utxo = next(
+        (item for item in client.get_utxos(str(source))
+         if item.txid == txid and item.vout == output_index),
+        None,
     )
+    if utxo is None:
+        raise ValueError("The referenced output is missing from the unspent set or already spent.")
+    if utxo.value != utxo_value:
+        raise ValueError("The unspent output value does not match utxo_value.")
+
+    signed_tx = create_signed_multisig_tx(
+        private_key1_wif, private_key2_wif, redeem_script_hex, txid, output_index,
+        utxo_value, destination_address, amount_to_send, fee_sats, change_address,
+    )
+    raw_tx_hex = tx_to_hex(signed_tx)
+    broadcast_txid = client.broadcast_tx(raw_tx_hex)
+    return {
+        "txid": broadcast_txid,
+        "raw_tx_hex": raw_tx_hex,
+        "explorer_url": client.get_tx_explorer_url(broadcast_txid),
+    }
