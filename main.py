@@ -191,20 +191,62 @@ def cmd_task2(args: argparse.Namespace) -> int:
     """Dispatch Task 2 (2-of-2 Multisig P2SH) commands to Members 3 & 4's module.
 
     Owner: Members 3 & 4 (Developers — Task 2)
-
-    TODO (Members 3 & 4):
-    - Call `init_bitcoin_network(args.network)`.
-    - For `args.action == "generate"`: call `task2_multisig.generate_multisig_2of2_wallet(save_name=args.name)`.
-    - For `args.action == "spend"`: load `private_key1_wif`, `private_key2_wif`, and
-      `redeem_script_hex` from CLI args or `load_wallet_data(args.wallet)`, then call
-      `task2_multisig.spend_multisig_funds(...)`.
-    - Print JSON output and handle errors cleanly.
     """
-    print(
-        "[PENDING] CLI `task2` (`cmd_task2`) is owned by Members 3 & 4 and not yet implemented.",
-        file=sys.stderr,
-    )
-    return 2
+    cfg = init_bitcoin_network(args.network)
+    import task2_multisig
+
+    try:
+        if args.action == "generate":
+            result = task2_multisig.generate_multisig_2of2_wallet(save_name=args.name)
+            # Private keys are already in wallet_file; keep them out of terminals/screenshots.
+            for key in ("private_key1_wif", "private_key2_wif"):
+                result[key] = "<hidden - see wallet_file>"
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if args.action == "spend":
+            credentials = (args.private_key1, args.private_key2, args.redeem_script)
+            if args.wallet is not None:
+                if any(value is not None for value in credentials):
+                    raise ValueError("Use --wallet or the three explicit signing arguments.")
+                wallet = load_wallet_data(args.wallet)
+                if not isinstance(wallet, dict):
+                    raise ValueError("Wallet JSON must be an object.")
+                credentials = (
+                    wallet.get("private_key1_wif"),
+                    wallet.get("private_key2_wif"),
+                    wallet.get("redeem_script_hex"),
+                )
+            if not all(isinstance(value, str) and value.strip() for value in credentials):
+                raise ValueError(
+                    "Provide --wallet with both private keys and the redeem script, or "
+                    "provide --private-key1, --private-key2 and --redeem-script together."
+                )
+            if args.wallet is not None and any(
+                field in wallet for field in ("address", "public_key1_hex", "public_key2_hex")
+            ):
+                task2_multisig.validate_multisig_wallet(wallet)
+
+            result = task2_multisig.spend_multisig_funds(
+                private_key1_wif=credentials[0],
+                private_key2_wif=credentials[1],
+                redeem_script_hex=credentials[2],
+                txid=args.txid,
+                output_index=args.vout,
+                utxo_value=args.utxo_value,
+                destination_address=args.to,
+                amount_to_send=args.amount,
+                fee_sats=args.fee,
+                change_address=args.change_address,
+                network=cfg.name,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+    except (ValueError, FileNotFoundError, KeyError, BroadcastError, TestnetAPIError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    print(f"[ERROR] Unknown task2 action: {args.action}", file=sys.stderr)
+    return 1
 
 
 def run_interactive_menu(network: str) -> int:

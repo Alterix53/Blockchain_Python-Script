@@ -72,10 +72,10 @@ NETWORKS: dict[str, NetworkConfig] = {
         name="testnet3",
         bitcoin_params="testnet",
         api_base_urls=(
-            "https://blockstream.info/testnet/api",
             "https://mempool.space/testnet/api",
+            "https://blockstream.info/testnet/api",
         ),
-        explorer_base_url="https://blockstream.info/testnet",
+        explorer_base_url="https://mempool.space/testnet",
         faucet_urls=(
             "https://coinfaucet.eu/en/btc-testnet/",
             "https://tbtc.bitaps.com/",
