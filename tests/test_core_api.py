@@ -366,3 +366,62 @@ def test_cli_status_and_stub_handling(capsys):
         return_value={"address": "2N_demo", "wallet_file": None},
     ):
         assert cli_main(["task2", "generate"]) == 0
+
+
+def test_cli_tx_inspection(capsys):
+    sample_txid = "d" * 64
+    sample_tx = {
+        "txid": sample_txid,
+        "size": 226,
+        "weight": 904,
+        "fee": 452,
+        "status": {"confirmed": True, "block_height": 5394381},
+        "vin": [
+            {
+                "txid": "e" * 64,
+                "vout": 0,
+                "prevout": {
+                    "value": 60_000,
+                    "scriptpubkey_address": "mxKGjuhnUeZ7rWkYPZFtpmXxzc2cKySB9G",
+                },
+                "scriptsig": "47304402...",
+                "scriptsig_asm": "OP_PUSHBYTES_71 304402... OP_PUSHBYTES_33 025a61...",
+                "inner_redeemscript_asm": "OP_PUSHNUM_2 032f... 0241... OP_PUSHNUM_2 OP_CHECKMULTISIG",
+            }
+        ],
+        "vout": [
+            {
+                "value": 50_000,
+                "scriptpubkey": "a914...87",
+                "scriptpubkey_asm": "OP_HASH160 OP_PUSHBYTES_20 ... OP_EQUAL",
+                "scriptpubkey_type": "p2sh",
+                "scriptpubkey_address": "2MyKgaeZAkt8Me3gpZNPuD23THWUkD2FS1q",
+            }
+        ],
+    }
+
+    with patch("main.TestnetAPIClient") as mock_cls:
+        instance = mock_cls.return_value
+        instance.get_tx.return_value = sample_tx
+        instance.get_tx_explorer_url.return_value = f"https://mempool.space/testnet/tx/{sample_txid}"
+
+        code = cli_main(["--network", "testnet3", "tx", sample_txid.upper()])
+        assert code == 0
+        out = capsys.readouterr().out
+        assert sample_txid in out
+        assert "confirmed @ block 5,394,381" in out
+        assert "452 sats" in out
+        assert "scriptSig ASM" in out
+        assert "redeemScript" in out
+        assert "scriptPubKey ASM" in out
+        assert "2MyKgaeZAkt8Me3gpZNPuD23THWUkD2FS1q" in out
+
+    # Invalid TXID is rejected before calling API
+    assert cli_main(["tx", "not-a-txid"]) == 1
+    assert "Invalid TXID" in capsys.readouterr().err
+
+    # API error returns exit code 1 cleanly
+    with patch("main.TestnetAPIClient") as mock_cls:
+        mock_cls.return_value.get_tx.side_effect = TestnetAPIError("not found")
+        assert cli_main(["tx", sample_txid]) == 1
+        assert "API error" in capsys.readouterr().err

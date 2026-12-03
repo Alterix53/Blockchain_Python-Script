@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from typing import Optional
 
@@ -87,22 +88,100 @@ def cmd_utxos(args: argparse.Namespace) -> int:
     return 0
 
 
+_TXID_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
 def cmd_tx(args: argparse.Namespace) -> int:
     """Inspect a transaction on Bitcoin Testnet.
 
     Owner: Member 5 (QA — Transaction Inspection & Script Verification)
-
-    TODO (Member 5):
-    - Call `init_bitcoin_network(args.network)` and `TestnetAPIClient(network=cfg.name)`.
-    - Fetch decoded transaction JSON via `client.get_tx(args.txid.strip())`.
-    - Display TXID, Explorer link, confirmation status, size/weight, fee,
-      input/output counts, and `scriptSig` / `scriptPubKey` details for report evidence.
     """
-    print(
-        "[PENDING] CLI `tx` inspection (`cmd_tx`) is owned by Member 5 and not yet implemented.",
-        file=sys.stderr,
-    )
-    return 2
+    cfg = init_bitcoin_network(args.network)
+    txid = args.txid.strip()
+    if not _TXID_HEX_RE.fullmatch(txid):
+        print(
+            f"[ERROR] Invalid TXID (expected 64-character hexadecimal string): {txid}",
+            file=sys.stderr,
+        )
+        return 1
+    txid = txid.lower()
+
+    client = TestnetAPIClient(network=cfg.name)
+    try:
+        tx_data = client.get_tx(txid)
+    except (TestnetAPIError, ValueError) as exc:
+        print(f"[ERROR] API error: {exc}", file=sys.stderr)
+        return 1
+
+    if not isinstance(tx_data, dict):
+        print("[ERROR] Unexpected transaction payload returned by API.", file=sys.stderr)
+        return 1
+
+    status = tx_data.get("status") or {}
+    confirmed = bool(status.get("confirmed", False))
+    if confirmed:
+        block_height = status.get("block_height")
+        status_str = f"confirmed @ block {block_height:,}" if isinstance(block_height, int) else "confirmed"
+    else:
+        status_str = "unconfirmed (mempool)"
+
+    size = tx_data.get("size")
+    weight = tx_data.get("weight")
+    if isinstance(size, int) and isinstance(weight, int):
+        vsize = (weight + 3) // 4
+        size_weight_str = f"{size:,} B / {weight:,} WU (~{vsize:,} vB)"
+    elif isinstance(size, int):
+        size_weight_str = f"{size:,} B"
+    else:
+        size_weight_str = "N/A"
+
+    fee = tx_data.get("fee")
+    fee_str = f"{fee:,} sats ({sats_to_btc(fee)} tBTC)" if isinstance(fee, int) else "N/A"
+
+    vins = tx_data.get("vin") or []
+    vouts = tx_data.get("vout") or []
+
+    print(f"=== Transaction Info ({cfg.name}) ===")
+    print(f"TXID          : {tx_data.get('txid', txid)}")
+    print(f"Explorer      : {client.get_tx_explorer_url(txid)}")
+    print(f"Status        : {status_str}")
+    print(f"Size / Weight : {size_weight_str}")
+    print(f"Fee           : {fee_str}")
+
+    print(f"Inputs ({len(vins)})    :")
+    for idx, vin in enumerate(vins):
+        if vin.get("is_coinbase"):
+            print(f"  [{idx}] coinbase")
+            continue
+        prev_txid = vin.get("txid", "?")
+        prev_vout = vin.get("vout", "?")
+        prevout = vin.get("prevout") or {}
+        prev_val = prevout.get("value")
+        prev_addr = prevout.get("scriptpubkey_address") or prevout.get("scriptpubkey_type") or "N/A"
+        val_str = f"{prev_val:,} sats" if isinstance(prev_val, int) else "N/A"
+        print(f"  [{idx}] prevout={prev_txid}:{prev_vout}  value={val_str}  addr={prev_addr}")
+        scriptsig = vin.get("scriptsig") or "(empty)"
+        scriptsig_asm = vin.get("scriptsig_asm") or "(empty)"
+        print(f"      scriptSig     : {scriptsig}")
+        print(f"      scriptSig ASM : {scriptsig_asm}")
+        if vin.get("inner_redeemscript_asm"):
+            print(f"      redeemScript  : {vin['inner_redeemscript_asm']}")
+        if vin.get("witness"):
+            print(f"      witness       : {len(vin['witness'])} item(s)")
+
+    print(f"Outputs ({len(vouts)})   :")
+    for idx, vout in enumerate(vouts):
+        val = vout.get("value")
+        val_str = f"{val:,} sats ({sats_to_btc(val)} tBTC)" if isinstance(val, int) else "N/A"
+        spk_type = vout.get("scriptpubkey_type") or "unknown"
+        spk_addr = vout.get("scriptpubkey_address") or "N/A"
+        spk_hex = vout.get("scriptpubkey") or "(empty)"
+        spk_asm = vout.get("scriptpubkey_asm") or "(empty)"
+        print(f"  [{idx}] value={val_str}  type={spk_type}  addr={spk_addr}")
+        print(f"      scriptPubKey     : {spk_hex}")
+        print(f"      scriptPubKey ASM : {spk_asm}")
+
+    return 0
 
 
 def cmd_broadcast(args: argparse.Namespace) -> int:
